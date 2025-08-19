@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>FINAL BOSS (Safe)</title>
+  <style>
+    :root { --bg: #000; --fg: #0f0; }
+    html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); font-family: monospace; overflow: hidden; }
+    #start {
+      position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, #020 0%, #000 70%);
+    }
+    #start button {
+      font-size: 22px; padding: 14px 24px; border: 2px solid #0f0; background: #002; color: #0f0; cursor: pointer;
+      border-radius: 10px; text-transform: uppercase; letter-spacing: 2px; box-shadow: 0 0 18px #0f08;
+    }
+    #hud { position: fixed; top: 8px; left: 10px; font-size: 12px; opacity: .85; }
+    .shake { animation: shake .2s infinite; }
+    @keyframes shake {
+      0%{transform:translate(0,0)}25%{transform:translate(4px,-4px)}50%{transform:translate(-4px,4px)}75%{transform:translate(4px,4px)}100%{transform:translate(0,0)}
+    }
+    .flash { animation: flash .6s infinite; }
+    @keyframes flash {
+      0%{background:#000}25%{background:#200}50%{background:#002}75%{background:#020}100%{background:#000}
+    }
+    .popup {
+      position: absolute; width: 240px; background:#eee; color:#111; border:2px solid #333; box-shadow: 5px 5px 12px rgba(0,0,0,.6);
+      animation: wiggle .25s infinite alternate; z-index: 3;
+    }
+    @keyframes wiggle { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+    .titlebar { background:#400; color:#fff; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+    .titlebar .x { background:#d00; color:#fff; padding: 0 8px; border-radius:3px; cursor:pointer; }
+    .content { padding: 10px 12px; text-align:center; }
+    .ok { display:inline-block; margin-top:8px; padding:4px 10px; background:#ddd; border:1px solid #888; border-radius:4px; cursor:pointer; }
+    #matrix { position: fixed; inset: 0; z-index: 1; }
+    #layer { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+    .toast {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: #111c; color: #0f0; padding: 8px 12px; border: 1px solid #0f0; border-radius: 8px; font-size: 12px; z-index: 4;
+    }
+  </style>
+</head>
+<body>
+  <div id="start">
+    <div style="text-align:center">
+      <h1>💀 FINAL BOSS PRANK (Safe) 💀</h1>
+      <p>Click start to enter chaos (press <b>Esc</b>, hold <b>Space</b>, or type <b>STOP</b> to exit).</p>
+      <button id="btn">Start</button>
+    </div>
+  </div>
+
+  <canvas id="matrix"></canvas>
+  <div id="layer"></div>
+  <div id="hud" hidden>Tips: Press <b>Esc</b> or hold <b>Space</b> 2s or type <b>STOP</b> to stop.</div>
+
+  <script>
+    // ===== CONFIG =====
+    const messages = [
+      "💀 SYSTEM FAILURE", "😈 FINAL BOSS MODE", "🔥 TOO MANY ERRORS",
+      "😂 NICE TRY", "⚡ CHAOS UNLEASHED", "🔒 Keyboard Locked* (not really)"
+    ];
+    let speed = 900;             // storm interval (ms)
+    let running = false;         // master flag
+    let followChance = 0.25;     // % of popups that follow mouse
+    let mouseX = 200, mouseY = 200;
+    let spaceDownAt = null;
+
+    // ===== MATRIX RAIN =====
+    const canvas = document.getElementById('matrix');
+    const ctx = canvas.getContext('2d');
+    function resize() {
+      canvas.width = innerWidth;
+      canvas.height = innerHeight;
+    }
+    addEventListener('resize', resize); resize();
+    const letters = "01💀😈🔥⚡".split("");
+    const fontSize = 16;
+    let columns = Math.floor(canvas.width / fontSize);
+    let drops = Array(columns).fill(1);
+    function drawMatrix() {
+      if (!running) return;
+      ctx.fillStyle = "rgba(0,0,0,0.06)";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = "#0f0";
+      ctx.font = fontSize + "px monospace";
+      for (let i = 0; i < drops.length; i++) {
+        const text = letters[Math.floor(Math.random() * letters.length)];
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      }
+      requestAnimationFrame(drawMatrix);
+    }
+
+    // ===== POPUPS =====
+    function spawnPopup(followMouse = false) {
+      if (!running) return;
+      const pop = document.createElement('div');
+      pop.className = 'popup';
+      pop.style.top = Math.random() * (innerHeight - 160) + "px";
+      pop.style.left = Math.random() * (innerWidth - 260) + "px";
+      pop.innerHTML = `
+        <div class="titlebar">
+          <div>Error</div>
+          <div class="x">X</div>
+        </div>
+        <div class="content">
+          ${messages[Math.floor(Math.random()*messages.length)]}
+          <div class="ok">OK</div>
+        </div>
+      `;
+      document.body.appendChild(pop);
+
+      const multiply = () => {
+        pop.remove();
+        for (let i = 0; i < 2; i++) spawnPopup(false);
+        if (Math.random() < 0.6) spawnPopup(true);
+        if (speed > 250) speed -= 70;            // escalate
+        document.body.classList.add('flash','shake');
+        setTimeout(() => document.body.classList.remove('shake'), 400);
+      };
+
+      pop.querySelector('.x').onclick = multiply;
+      pop.querySelector('.ok').onclick = multiply;
+
+      if (followMouse) {
+        const id = setInterval(() => {
+          if (!running || !document.body.contains(pop)) return clearInterval(id);
+          pop.style.top = mouseY + "px";
+          pop.style.left = mouseX + "px";
+        }, 120);
+      }
+    }
+
+    function storm() {
+      if (!running) return;
+      spawnPopup(Math.random() < followChance);
+      setTimeout(storm, speed);
+    }
+
+    // ===== INPUTS (FAKE TRAPS + ESCAPES) =====
+    document.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+    // Show prank "blocked" messages, but DO NOT actually trap accessibility keys.
+    const layer = document.getElementById('layer');
+    function toast(msg, ms=900) {
+      const t = document.createElement('div');
+      t.className = 'toast'; t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(()=>t.remove(), ms);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (!running) return;
+      if (e.key === 'Escape') { // real escape
+        stopChaos();
+        return;
+      }
+      // Fake "blocked" messages for drama:
+      const blocked = ['F11','Alt','Control','Meta'];
+      if (blocked.includes(e.key)) {
+        e.preventDefault();
+        toast(`Key "${e.key}" blocked*`);
+      }
+      if (e.code === 'Space') {
+        if (spaceDownAt == null) spaceDownAt = performance.now();
+      }
+    });
+
+    document.addEventListener('keyup', e => {
+      if (!running) return;
+      if (e.code === 'Space') {
+        const held = spaceDownAt ? performance.now() - spaceDownAt : 0;
+        spaceDownAt = null;
+        if (held > 1800) { // hold Space ~2s to stop
+          stopChaos();
+        }
+      }
+    });
+
+    // Type STOP to exit
+    let buffer = '';
+    document.addEventListener('keypress', e => {
+      if (!running) return;
+      buffer = (buffer + e.key).slice(-4).toUpperCase();
+      if (buffer.endsWith('STOP')) stopChaos();
+      else if (buffer.length === 4) toast('Type "STOP" to escape 😉', 700);
+    });
+
+    // ===== START/STOP =====
+    async function startChaos() {
+      running = true;
+      document.getElementById('hud').hidden = false;
+      document.getElementById('start').remove();
+      // Optional fullscreen — only after click (user gesture)
+      try { await document.documentElement.requestFullscreen(); } catch {}
+      document.body.classList.add('flash');
+      drawMatrix();
+      storm();
+      toast('Chaos engaged! (Esc/Space-hold/STOP to quit)', 1600);
+    }
+
+    function stopChaos() {
+      running = false;
+      document.body.classList.remove('flash','shake');
+      Array.from(document.querySelectorAll('.popup,.toast')).forEach(n => n.remove());
+      try { document.exitFullscreen(); } catch {}
+      const overlay = document.createElement('div');
+      overlay.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;background:#000;color:#0f0;z-index:9999";
+      overlay.innerHTML = `<div style="text-align:center">
+        <h2>✅ Exited Final Boss Mode</h2>
+        <p>Thanks for playing! Refresh to go again.</p>
+      </div>`;
+      document.body.appendChild(overlay);
+    }
+
+    document.getElementById('btn').addEventListener('click', startChaos);
+  </script>
+</body>
+</html>
